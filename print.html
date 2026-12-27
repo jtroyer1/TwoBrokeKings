@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two Broke Kings, print and play</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="vendor/fonts.css">
+<style>
+@page{size:A4;margin:9mm 10mm}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+:root{--ink:#2a1a16;--brass:#e0a92e;--brass2:#a8741a;--paper:#f3e3b8;--pink:#f3bda4;--canary:#f4cd53;--lilac:#cfbfe3;--grey:#cfcabd}
+body{margin:0 auto;width:190mm;color:var(--ink);font:11pt/1.35 'Zilla Slab',Rockwell,Georgia,serif;background:#fff}
+h1,h2,h3{font-family:Bevan,Rockwell,serif;font-weight:400;line-height:1.05;margin:0}
+section{break-after:page}section:last-child{break-after:auto}
+h1{font-size:32pt}.lead{font-size:14pt;font-weight:600;margin:2mm 0 4mm}
+.cols{columns:2;column-gap:9mm}.cols h3{font-size:13pt;margin:4mm 0 1mm;break-after:avoid}.cols h3:first-child{margin-top:0}.cols p,.cols ul,.cols ol{margin:0 0 1.5mm}.cols ul,.cols ol{padding-left:5mm}.cols li{margin-bottom:1mm}
+.sheet{display:grid;grid-template-columns:repeat(3,63mm);grid-auto-rows:88mm;justify-content:center}
+.card{border:.3mm dashed #999;padding:3mm;display:flex;flex-direction:column;break-inside:avoid;background:var(--stock,var(--paper));overflow:hidden}
+.odd{--stock:var(--pink)}.coin{--stock:var(--canary)}.regalia{--stock:var(--lilac)}.fake{--stock:var(--grey)}
+.card h2{font-size:13pt;display:flex;justify-content:space-between;align-items:center;min-height:8mm}.price{font:700 12pt 'Zilla Slab',serif;min-width:8mm;height:8mm;border-radius:4mm;background:var(--brass);border:.5mm solid var(--ink);display:grid;place-items:center;flex:none}
+.half{flex:1;display:grid;grid-template-columns:23mm 1fr;gap:2.5mm;align-items:center;font-size:9pt;line-height:1.2}.half b{display:block;font-size:9.5pt}.cut{border-top:.6mm dashed #2a1a1688;margin:0 -1mm}
+.dg{width:23mm;height:23mm}.half .pc{height:26mm;width:auto;margin:auto;display:block}
+.solo{flex:1;display:grid;place-items:center;text-align:center;font-size:10pt;align-content:space-evenly}.worth{width:32mm;height:32mm;border-radius:50%;border:1mm solid var(--ink);display:grid;place-items:center;font:40pt Bevan,serif;background:var(--c)}.penny{--c:#c87a45}.shilling{--c:#e6e8e6}.sovereign{--c:#ffd75e}.fk{--c:#a49c8c;transform:rotate(-10deg)}
+.pc{overflow:visible}.pc .k0{fill:none;stroke:var(--k);stroke-width:1.8;stroke-linejoin:round}.pc .k1{fill:none;stroke:var(--k);stroke-width:1.6;stroke-linecap:round}.pc .k2{fill:none;stroke:var(--k);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.pc .k{fill:var(--k)}.pc .b{fill:var(--b)}.pc .d{fill:var(--d)}.pc .m{fill:var(--brass)}.pc .md{fill:var(--brass2)}.pc .l{fill:none;stroke:var(--l);stroke-width:2.2;stroke-linecap:round}.pc .l2{fill:#fff7e0}
+.s0{--b:#fffaf0;--d:#dccba5;--l:#fff;--k:#2a1d18}.s1{--b:#c9362f;--d:#8c1d22;--l:#f58a73;--k:#2a0f12}
+.jw{overflow:visible}.jw *{stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}.jw .r1{fill:none;stroke:var(--brass2);stroke-width:7}.jw .r2{fill:#5b8fd6}.jw .r3{fill:none}.jw .r4{fill:var(--brass)}.jw .r5{fill:#dfe6e6}
+.men{display:grid;grid-template-columns:repeat(8,23mm);justify-content:center}.men div{height:66mm;border:.3mm dashed #999;display:grid;grid-template-rows:1fr 1fr 6mm;break-inside:avoid;font-size:7pt;text-align:center}.men span{display:grid;place-items:center}.men span:first-child{transform:rotate(180deg);border-top:.3mm dotted #aaa}.men .r{background:#fbe3dc}.men i{font-style:normal;font-weight:700;border-top:.3mm dotted #aaa;line-height:6mm;background:#eee}.men .pc{height:26mm;width:auto}
+.board{width:186mm;height:186mm;margin:6mm auto 0;display:grid;grid-template:repeat(6,minmax(0,1fr))/repeat(6,minmax(0,1fr));border:2mm solid #5a3020}.board div{background:#e4c793;position:relative}.board .dk{background:#a5673f}.board .au{background:#f0b62f;box-shadow:inset 0 0 0 .8mm #a8741a}.board .au::after{content:'+1 coin';position:absolute;right:2mm;bottom:1mm;font-weight:700}.board .start{display:grid;place-items:center;opacity:1}.board .start .pc{height:19mm;width:auto;opacity:.35}
+.note{font-size:10pt}
+@media screen{body{padding:10mm 0}section{margin-bottom:12mm}}
+</style>
+</head>
+<body><div id="out"></div>
+<script src="cards.js"></script><script src="pieces.js"></script><script src="faces.js"></script>
+<script>
+{
+  // The boxed version. Everything is drawn from the same card list the screen game uses, so the two cannot disagree.
+  const K = TBK_CARDS, C = K.cards, A = TBK_ART, F = TBK_FACES, chunk = (a, n) => a.length ? [a.slice(0, n), ...chunk(a.slice(n), n)] : [], times = (n, v) => Array(n).fill(v);
+  const cardFace = (t, i) => {
+    const c = C[t], cls = c.kind === 'piece' ? (c.core ? '' : 'odd') : c.kind, name = t === 'regalia' ? 'The ' + K.regaliaNames[i] : c.name, price = t === 'regalia' ? 8 + 2 * i : c.price, head = `<h2>${name}<span class="price">${price}</span></h2>`;
+    if (c.kind !== 'piece') return `<div class="card ${cls}">${head}<div class="solo">${c.kind === 'coin' ? `<span class="worth ${t}">${c.worth}</span><span>Worth ${c.worth}</span>` : t === 'fake' ? `<span class="worth fk">0</span><span>${c.text}</span>` : `${A.jewel(K.regaliaNames[i], 120)}<span>${c.text}</span>`}</div></div>`;
+    return `<div class="card ${cls}">${head}<div class="half">${F.diagram(t)}<span><b>On the board</b>${c.moveText}</span></div><div class="cut"></div><div class="half">${A.piece(t, c.core ? 0 : 1, 60)}<span><b>${c.favour || 'As a favour'}</b>${F.favourText(t)}</span></div></div>`;
+  };
+  const pieces = [...K.core, ...K.oddities], own = t => t === 'pawn' ? 12 : 0;     // each king starts with three pawns on the board and three in the deck
+  const deck = [...times(14, 'penny'), ...times(12, 'shilling'), ...times(8, 'sovereign'), ...times(8, 'fake'), ...pieces.flatMap(t => times(C[t].copies + own(t), t))].map(t => cardFace(t)).concat(K.regaliaNames.map((n, i) => cardFace('regalia', i)));
+  const men = pieces.flatMap(t => times(C[t].copies + own(t), t)), stand = t => `<div><span class="r">${A.piece(t, 1, 60)}</span><span>${A.piece(t, 0, 60)}</span><i>${C[t].name}</i></div>`, kings = times(2, 'king').map(stand).join('');
+  const start = { 3: ['king', 0], 8: ['pawn', 0], 9: ['pawn', 0], 10: ['pawn', 0], 32: ['king', 1], 27: ['pawn', 1], 26: ['pawn', 1], 25: ['pawn', 1] };
+  let sq = ''; for (let y = 5; y >= 0; y--) for (let x = 0; x < 6; x++) { const s = y * 6 + x, p = start[s]; sq += `<div class="${(x + y) % 2 ? '' : 'dk'} ${[14, 15, 20, 21].includes(s) ? 'au' : ''} ${p ? 'start' : ''}">${p ? A.piece(p[0], p[1], 60) : ''}</div>`; }
+  document.getElementById('out').innerHTML = `<section><h1>Two Broke Kings</h1><p class="lead">Both kings pawned their armies. To the same shop. Now there’s a war on, so you’ll have to buy yours back, piece by piece, before he does. For two players.</p><div class="cols">
+    <h3>What to cut out</h3><p>${deck.length} cards, ${men.length + 2} standing pieces and a board. Fold each piece into a tent, white on one side and red on the other, and turn your own colour to face you. A chess set works for the ordinary pieces.</p>
+    <h3>Setting up</h3><ol><li>Put the kings and three pawns each on the pale outlines on the board. Lay those six pawn cards aside, three by each king: a card sits beside the board while its piece is on it.</li><li>Each king shuffles seven Pennies and three Pawns, and draws five.</li><li>Fill the shop: the other eight Pawns, all the Knights, Bishops, Rooks and Queens, the Shillings, Sovereigns and Fakes, and the five regalia in order of price, cheapest on top.</li><li>Pick five of the seventeen pink pieces for the window. For a first game: Vizier, Rookie, Drummer, Camel, Centaur. Put the rest away.</li></ol>
+    <h3>Winning</h3><p>Take the other king, or redeem three of the five regalia. Either wins at once.</p>
+    <h3>Your turn</h3><p>You have <b>one play, one move and one buy</b>. Favours can give you more. Play and move in any order, then shop. Then discard everything, used or not, and draw five. When your deck runs out, shuffle the discard pile.</p>
+    <h3>Play: every piece has two lives</h3><ul><li><b>Place it</b> on an empty square in your two home rows. It can move from your next turn.</li><li><b>Call in its favour</b>, and discard it at the end of the turn.</li></ul>
+    <h3>Move</h3><p>Move one of your pieces. Each may move once a turn. When you take a piece, its card goes into <b>your</b> discard pile, and it works for you now. A pawn that reaches the far row goes back to the shop, and any piece in the shop takes its place on the spot.</p>
+    <h3>Shop</h3><p>Count the coins in your hand, plus one for each of your pieces on the four gold squares. Coins don’t keep. What you buy goes to your discard pile. Shopping ends your plays and moves.</p>
+    <h3>Check</h3><p>A king can only be taken by a piece that already had him in check when the turn began, so there is always one turn to save him. Move him, block, take the attacker, or place a piece in the way. If you start your turn in check, <b>you can’t shop</b> that turn.</p>
+    <h3>Small print</h3><ul><li>To <b>scrap</b> a card is to put it out of the game. Regalia can’t be scrapped. Fakes go back to the shop.</li><li>A favour that takes from an empty pile does as much as it can.</li><li>The Jester has no move until the other king has moved something.</li><li>A piece stuck beside a Landlady doesn’t give check.</li></ul></div></section>
+    <section><h2>The board</h2><p class="note">White starts at the bottom and moves first. Your home rows are the two nearest you.</p><div class="board">${sq}</div></section>
+    ${chunk(deck, 9).map(p => `<section class="sheet">${p.join('')}</section>`).join('')}
+    ${chunk([...times(2, 'king'), ...men], 32).map(p => `<section class="men">${p.map(stand).join('')}</section>`).join('')}`;
+}
+</script>
+</body>
+</html>
