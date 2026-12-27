@@ -6,8 +6,8 @@ var TBK_FACES = (() => {
     scrap: 'You may scrap a card from your hand for good.', swap: 'Discard any number of cards, then draw that many.', drop: 'Then discard a card.',
     gain: d => `Take a card costing up to ${d.max} from the shop into your hand.`, hock: d => `You may scrap a Pawn or a Penny from your hand for +${n(d.coins, 'coin')}.`,
     copy: d => `Do the favour of any piece in the shop costing up to ${d.max}.`, double: 'Do another favour from your hand twice. It costs no play.', sell: 'You may scrap a card from your hand for coins equal to its price.',
-    bailiff: 'The other king starts the next turn by discarding down to three cards.', redeal: 'Both kings discard their hands. You draw five, the other king draws four.', fake: 'The other king gains a Fake.',
-    rob: 'Take the best coin from the other king’s hand into yours.', rent: '+1 coin for each of your pieces in the far half of the board, up to 5.',
+    bailiff: 'Every enemy king starts his next turn by discarding down to three cards.', redeal: 'All kings discard their hands. You draw five, everyone else draws four.', fake: 'Every enemy king gains a Fake.',
+    rob: 'Take the best coin from an enemy king’s hand into yours.', rent: '+1 coin for each of your pieces in the far half of the board, up to 5.',
   };
   const NUM = { cards: 'card', plays: 'play', moves: 'move', buys: 'buy', coins: 'coin' };
   const special = d => d.ask || ['bailiff', 'redeal', 'fake', 'rob', 'rent'].find(k => d[k]);

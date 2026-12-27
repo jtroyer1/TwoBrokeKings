@@ -23,7 +23,7 @@ var TBK_CARDS = (() => {
 
     // Always in the shop
     pawn:    { kind: 'piece', core: true, name: 'Pawn', price: 2, val: 1, copies: 8,
-               move: { rule: 'pawn' }, moveText: 'One step forward. Takes diagonally forward.',
+               move: { rule: 'pawn' }, moveText: 'One step forward, or two from its second row on the full board. Takes diagonally forward.',
                favour: 'Errand', does: [{ coins: 1 }] },
     knight:  { kind: 'piece', core: true, name: 'Knight', price: 4, val: 3, copies: 4,
                move: { leap: L }, moveText: 'Leaps in an L.',
@@ -64,7 +64,7 @@ var TBK_CARDS = (() => {
                move: { rule: 'cannon' }, moveText: 'Moves like a rook. Can only take by firing over exactly one piece.',
                favour: 'Misfire', does: [{ plays: 1 }, { redeal: 1 }] },
     jester:  { kind: 'piece', name: 'Jester', price: 4, val: 2.8, copies: 4,
-               move: { rule: 'jester' }, moveText: 'Moves like the last piece the other king moved.',
+               move: { rule: 'jester' }, moveText: 'Moves like the last piece an enemy king moved.',
                favour: 'Impression', does: [{ ask: 'copy', max: 5 }] },
     camel:   { kind: 'piece', name: 'Camel', price: 5, val: 2.4, copies: 4,
                move: { leap: [[1, 3], [3, 1], [-1, 3], [-3, 1], [1, -3], [3, -1], [-1, -3], [-3, -1]] }, moveText: 'Leaps in a long L: three and one.',

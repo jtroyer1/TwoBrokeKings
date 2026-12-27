@@ -42,7 +42,7 @@ var TBK_ART = (() => {
     chancellor: foot + skirt(11, 42) + solid(HORSE, horseShade) + solid('M27 14V1h5v4h3V1h4v4h3V1h4v14z', 'M40 15V5h2V1h4v14z') + collar(42, 14) + eye(25, 21) + lit('M19 24c1-2 3-3 5-5') + line('M43 21c2 4 2 9 1 13'),
     amazon: foot + skirt(11, 42) + p('k2', 'M52 4v56') + brass('M52-2l5 9-5 7-5-7z') + ball(30, 25, 9) + solid('M19 26C16 12 24 5 32 6c9 1 12 9 10 19l-4 8c1-7-1-11-5-12-6 0-10 1-14 5z', 'M36 7c6 3 8 10 6 18l-4 8c1-7-1-10-3-11 3-4 3-10 1-15z') + solid('M23 9c4-8 14-10 22-4-3 1-5 3-7 6z') + collar(40, 13) + eye(27, 27, 1.5) + line('M25 32c2 1 3 1 5 0') + '<g transform="translate(2 0)">' + solid('M10 41c4 0 7-1 9-3 3 2 5 3 9 3 0 9-3 14-9 17-6-3-9-8-9-17z', 'M20 38c3 2 5 3 8 3 0 9-3 14-9 17 3-6 3-13 1-20z') + brass('M19 44l2 4 4 0-3 3 1 4-4-2-4 2 1-4-3-3 4 0z') + '</g>',
   };
-  const piece = (t, side, size = 48, cls = '') => `<svg class="pc s${side} ${cls}" viewBox="0 0 64 72" width="${size}" height="${Math.round(size * 1.125)}" aria-hidden="true">${pieces[t]}</svg>`;
+  const piece = (t, side, size = 48, cls = '') => `<svg class="pc ${side === 'gh' ? side : 's' + side} ${cls}" viewBox="0 0 64 72" width="${size}" height="${Math.round(size * 1.125)}" aria-hidden="true">${pieces[t]}</svg>`;
 
   // Regalia, for the shelf and the cards
   const regalia = {

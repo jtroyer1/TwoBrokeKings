@@ -3,7 +3,7 @@
 // The board half is a small alpha-beta search. The deck half scores each card by what it would add, in rough "pawns".
 var TBK_AI = (() => {
   const T = typeof require !== 'undefined' && typeof module !== 'undefined' ? require('./engine.js') : TBK;
-  const { C, SQ, GOLD, x, y, N } = T, WIN = 10000;
+  const { C } = T, WIN = 10000;
 
   const LEVELS = {
     easy:   { depth: 1, quiet: 1, noise: 1.6, buyNoise: 2.5 },
@@ -17,54 +17,87 @@ var TBK_AI = (() => {
       bailiff: 3.16, cannon: 2.77, jester: 2.53, camel: 3.57, elephant: 6.13, highwayman: 3.94, landlady: 3.39, centaur: 5.51, archbishop: 5.76, chancellor: 6.97, amazon: 8.66 },
   };
 
-  const gold = new Set(GOLD), values = Object.fromEntries(Object.keys(C).map(k => [k, C[k].val || 0]));
+  const values = Object.fromEntries(Object.keys(C).map(k => [k, C[k].val || 0]));
+  const BUDGET = 40000;      // positions per decision; past this it stops looking deeper, so a phone never sits there thinking
   let nodes = 0;
-  function evaluate(b, side, w) {
-    let v = 0, k0 = -1, k1 = -1; for (let s = 0; s < SQ; s++) if (b[s] && b[s].t === 'king') { if (b[s].s === side) k0 = s; else k1 = s; }
-    for (let s = 0; s < SQ; s++) {
-      const p = b[s]; if (!p) continue; const mine = p.s === side, rank = p.s === 0 ? y(s) : N - 1 - y(s);
-      let u = values[p.t];
-      if (gold.has(s)) u += w.gold;
-      if (p.t === 'king') u -= w.kingHome * rank;
-      else { if (p.t === 'pawn') u += w.advance * rank * rank; const k = mine ? k1 : k0; if (k >= 0) u += w.near * (5 - Math.max(Math.abs(x(s) - x(k)), Math.abs(y(s) - y(k)))) * Math.min(4, values[p.t]); }
-      v += mine ? u : -u;
-    }
-    return v;
+  // One look at the board from the seat of whoever is to play. With more than two kings it expects the worst: every enemy is out to get you,
+  // and only a partner plays for you. X.camp is 0 for my side and 1 for the rest.
+  function view(S, w, L) {
+    const G = T.geo(S), me = S.turn, k = S.P.length;
+    return { G, w, L, b: S.board, me, last: [...S.last], recent: [...S.recent], threats: S.threats, camp: S.P.map((_, i) => G.foes(i, me) ? 1 : 0), live: S.P.map((_, i) => !S.out.includes(i)), snap: Array(k).fill(null), k,
+      foes: S.P.filter((_, i) => G.foes(i, me) && !S.out.includes(i)).length, gold: new Set(G.gold),
+      counter: !G.counter || !S.shop.regalia ? 0 : S.P[me].hand.length && T.purse(S) + 1 >= T.price(S, 'regalia') ? w.regalia : 0.8 };      // what it is worth to have somebody at the counter
   }
-  function gen(b, side, last, capsOnly) {
-    const out = [];
-    for (let s = 0; s < SQ; s++) if (b[s] && b[s].s === side) T.reach(b, s, last, (to, caps) => {
-      if (capsOnly && !caps.length) return; let g = 0; for (const q of caps) g += b[q].t === 'king' ? 1000 : values[b[q].t]; out.push({ from: s, to, caps, g: g * 10 - (g ? values[b[s].t] * 0.1 : 0) });
+  const nextUp = (X, side) => { do side = (side + 1) % X.k; while (!X.live[side]); return side; };
+  function evaluate(X, side) {
+    const { b, G, w, camp, me } = X, N = G.N, kings = []; let v = 0, mine = false, theirs = false; const other = X.foes > 1 && !G.oneKing ? 0.5 : 1;       // in a free-for-all, hurting one enemy only does half the good
+    for (let s = 0; s < b.length; s++) if (b[s] && b[s].t === 'king') kings.push(s, camp[b[s].s]);
+    for (let s = 0; s < b.length; s++) {
+      const p = b[s]; if (!p) continue; const c = camp[p.s], rank = G.v(p.s, s), val = values[p.t]; let u = val;
+      if (X.gold.has(s)) { u += w.gold; if (c) theirs = true; else mine = true; }
+      if (p.t === 'king') u -= w.kingHome * rank;
+      else {
+        if (p.t === 'pawn') { const r = rank * 5 / (N - 1); u += w.advance * r * r; }
+        let near = 0; for (let i = 0; i < kings.length; i += 2) if (kings[i + 1] !== c) near = Math.max(near, N - 1 - Math.max(Math.abs(G.x(s) - G.x(kings[i])), Math.abs(G.y(s) - G.y(kings[i]))));
+        u += w.near * near * Math.min(4, val);
+      }
+      v += c ? -u * other : p.s === me ? u : u * 0.8;
+    }
+    if (X.counter) v += (mine ? X.counter : 0) - (theirs ? 0.8 * other : 0);
+    return camp[side] ? -v : v;
+  }
+  // The rule that a king always gets a turn to save himself: was this piece already attacking him when his last turn ended?
+  function warned(X, from, q) {
+    const p = X.b[from], o = X.b[q].s, snap = X.snap[o]; if (!snap) return X.threats[o].includes(p.id);
+    if (snap === true) return true; const f = snap.indexOf(p); if (f < 0) return false; let hit = false;
+    T.reach(X.G, snap, f, p.t === 'jester' ? T.lastSeen(X.G, X.last, X.recent, p.s) : null, (to, caps) => { if (caps.some(c => snap[c].t === 'king' && snap[c].s === o)) hit = true; }); return hit;
+  }
+  function gen(X, side, capsOnly) {
+    const out = [], { b, G } = X, last = T.lastSeen(G, X.last, X.recent, side);
+    for (let s = 0; s < b.length; s++) if (b[s] && b[s].s === side) T.reach(G, b, s, last, (to, caps) => {
+      if (capsOnly && !caps.length) return; let g = 0;
+      for (const q of caps) if (b[q].t === 'king') { if ((side !== X.me && X.camp[b[q].s] === X.camp[side]) || !warned(X, s, q)) return; g += 1000; } else g += values[b[q].t];
+      out.push({ from: s, to, caps, g: g * 10 - (g ? values[b[s].t] * 0.1 : 0) });
     });
     return out.sort((a, c) => c.g - a.g);
   }
-  function make(b, m) { const p = b[m.from], had = m.caps.map(q => [q, b[q]]); for (const q of m.caps) b[q] = null; b[m.from] = null; const last = y(m.to) === (p.s === 0 ? N - 1 : 0); b[m.to] = p.t === 'pawn' && last ? { ...p, t: 'queen' } : p; return { p, had }; }
-  function unmake(b, m, u) { b[m.to] = null; b[m.from] = u.p; for (const [q, p] of u.had) b[q] = p; }
-  // Score for the side to move, a single move each.
-  function search(b, side, depth, quiet, alpha, beta, last, w) {
-    nodes++; const calm = depth <= 0; let best = -Infinity;
-    if (calm) { best = evaluate(b, side, w); if (best >= beta || quiet <= 0) { if (quiet <= 0) for (const m of gen(b, side, last[1 - side], true)) if (m.g > 5000) return WIN; return best; } if (best > alpha) alpha = best; }
-    const list = gen(b, side, last[1 - side], calm); if (list.length && list[0].g > 5000) return WIN + depth;
-    if (!calm) { best = evaluate(b, side, w) - 0.2; if (best > alpha && depth < 1) alpha = best; }
+  function make(X, m, side) {
+    const { b, G } = X, p = b[m.from], had = m.caps.map(q => [q, b[q]]), u = { p, had, last: X.last[side], recent: X.recent, snap: X.snap[side] };
+    X.last[side] = p.t === 'jester' ? T.lastSeen(G, X.last, X.recent, side) : p.t; X.recent = [side, ...X.recent.filter(k => k !== side)];
+    for (const q of m.caps) b[q] = null; b[m.from] = null; b[m.to] = p.t === 'pawn' && G.v(side, m.to) === G.N - 1 ? { ...p, t: 'queen' } : p;
+    X.snap[side] = X.k > 2 ? b.slice() : true; return u;
+  }
+  function unmake(X, m, side, u) { const b = X.b; b[m.to] = null; b[m.from] = u.p; for (const [q, p] of u.had) b[q] = p; X.last[side] = u.last; X.recent = u.recent; X.snap[side] = u.snap; }
+  // Score for whoever is to move, a single move each.
+  function search(X, side, depth, quiet, alpha, beta) {
+    if (++nodes > BUDGET) { depth = 0; quiet = Math.min(quiet, 1); } const calm = depth <= 0; let best = -Infinity;
+    if (calm) { best = evaluate(X, side); if (best >= beta || quiet <= 0) { if (quiet <= 0) for (const m of gen(X, side, true)) if (m.g > 5000) return WIN; return best; } if (best > alpha) alpha = best; }
+    const list = gen(X, side, calm); if (list.length && list[0].g > 5000) return WIN + depth;
+    if (!calm) best = evaluate(X, side) - 0.2;
+    const next = nextUp(X, side), same = X.camp[next] === X.camp[side];
     for (const m of list) {
-      const t = b[m.from].t, was = last[side], u = make(b, m); last[side] = t === 'jester' ? last[1 - side] : t;
-      let bonus = 0; for (const [, p] of u.had) bonus += values[p.t] * w.prisoner;
-      const v = bonus - search(b, 1 - side, depth - 1, calm ? quiet - 1 : quiet, -beta + bonus, -alpha + bonus, last, w);
-      last[side] = was; unmake(b, m, u);
-      if (v > best) best = v; if (v > alpha) alpha = v; if (alpha >= beta) break;
+      const u = make(X, m, side); let bonus = 0; for (const [, p] of u.had) bonus += values[p.t] * X.w.prisoner;
+      const q = calm ? quiet - 1 : quiet, v = bonus + (same ? search(X, next, depth - 1, q, alpha - bonus, beta - bonus) : -search(X, next, depth - 1, q, -beta + bonus, -alpha + bonus));
+      unmake(X, m, side, u); if (v > best) best = v; if (v > alpha) alpha = v; if (alpha >= beta) break;
     }
     return best;
   }
-  const wait = (S, L, w, d = L.depth) => -search(S.board, 1 - S.turn, d - 1, L.quiet, -Infinity, Infinity, [...S.last], w);   // how things stand if I stop here
+  // How things stand for me once I have stopped moving: the others reply. With several enemies, being in check at all is as good as lost.
+  function settle(X, depth, floor = -Infinity) {
+    const next = nextUp(X, X.me), was = X.snap[X.me]; X.snap[X.me] = X.k > 2 ? X.b.slice() : true;
+    const v = X.k > 2 && T.attackers(X.G, X.b, X.me, X.last, X.recent).length ? -WIN : X.camp[next] ? -search(X, next, depth - 1, X.L.quiet, -Infinity, -floor) : search(X, next, depth - 1, X.L.quiet, floor, Infinity);
+    X.snap[X.me] = was; return v;
+  }
+  const wait = (S, L, w, d = L.depth) => settle(view(S, w, L), d);
 
   function bestMove(S, L, w) {
-    let best = null; const last = [...S.last], side = S.turn;
+    let best = null; const X = view(S, w, L);
     const list = T.allMoves(S).map(m => ({ ...m, g: m.caps.reduce((a, q) => a + (S.board[q].t === 'king' ? 1000 : values[S.board[q].t]), 0) })).sort((a, b) => b.g - a.g);
     for (const m of list) {
       if (m.g >= 1000) return { m, v: WIN * 2 };
-      const t = S.board[m.from].t, was = last[side], u = make(S.board, m); last[side] = t === 'jester' ? last[1 - side] : t;
-      let v = m.g * w.prisoner - search(S.board, 1 - side, L.depth - 1, L.quiet, -Infinity, best ? -(best.v - m.g * w.prisoner) + 1 : Infinity, last, w);
-      last[side] = was; unmake(S.board, m, u);
+      const bonus = m.g * w.prisoner, u = make(X, m, X.me); let v = 0;
+      v = bonus + settle(X, L.depth, best ? best.v - bonus - 1 - L.noise : -Infinity);
+      unmake(X, m, X.me, u);
       if (L.noise && Math.abs(v) < WIN / 2) v += (Math.random() - 0.5) * 2 * L.noise;
       if (!best || v > best.v) best = { m, v };
     }
@@ -85,8 +118,9 @@ var TBK_AI = (() => {
 
   const junk = c => c === 'fake' ? 5 : c === 'penny' ? 2 : c === 'pawn' ? 1.6 : 0;                    // how glad I am to see the back of it
   const spare = (S, plays) => { const h = S.P[S.turn].hand; let k = 0; return h.filter(c => C[c].kind === 'regalia' || C[c].kind === 'fake' || (C[c].kind === 'piece' && ++k > plays)).length; };
+  const hurt = n => n && 0.6 + 0.4 * n;                                                             // doing it to three enemies is not three times as good for me
   function favourValue(S, t, w) {
-    const P = S.P[S.turn], O = S.P[1 - S.turn], hand = P.hand, others = [...hand]; others.splice(others.indexOf(t), 1);
+    const P = S.P[S.turn], foes = T.enemies(S).map(k => S.P[k]), hand = P.hand, others = [...hand]; others.splice(others.indexOf(t), 1);
     const left = P.deck.length + P.pile.length; let v = 0, plays = S.plays - 1;
     const more = others.filter(c => C[c].does).length;
     for (const d of C[t].does || []) {
@@ -96,10 +130,10 @@ var TBK_AI = (() => {
       if (d.moves) v += d.moves * 0.75;
       if (d.buys) v += 0.3;
       if (d.rent) v += T.rent(S) * w.coin;
-      if (d.bailiff) v += O.hand.length > 3 ? 1.4 : 0;
-      if (d.fake) v += S.shop.fake ? 1.5 : 0;
+      if (d.bailiff) v += 1.4 * hurt(foes.filter(O => O.hand.length > 3).length);
+      if (d.fake) v += 1.5 * hurt(Math.min(foes.length, S.shop.fake));
       if (d.redeal) v += Math.max(0, 5 - others.length) * 0.8 - (T.handCoins(S) > 5 ? 3 : 0) + 0.3;
-      if (d.rob) v += O.hand.length ? 1.9 : 0;
+      if (d.rob) v += foes.some(O => O.hand.length) ? 1.9 : 0;
       if (d.ask === 'scrap') v += Math.min(3, others.map(junk).sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0) * 0.55);
       if (d.ask === 'drop') v -= 0.6;
       if (d.ask === 'swap') v += others.filter(c => C[c].kind === 'regalia' || C[c].kind === 'fake').length * w.card + 0.15;
@@ -115,13 +149,14 @@ var TBK_AI = (() => {
   const chains = t => (C[t].does || []).some(d => d.plays);
 
   function buyValue(S, id, w, L) {
-    const side = S.turn, deck = T.owned(S, side), c = C[id], P = S.P[side], O = S.P[1 - side];
+    const side = S.turn, deck = T.owned(S, side), c = C[id], P = S.P[side], foes = T.enemies(S);
     let v; const pieces = deck.filter(k => C[k].kind === 'piece' && k !== 'pawn'), dead = pieces.filter(k => !chains(k)).length, spareCoin = deck.reduce((a, k) => a + (C[k].worth || 0), 0) / deck.length;
-    if (id === 'regalia') { v = w.regalia + (P.crowned + 1 >= T.REGALIA_TO_WIN ? 100 : 0) + O.crowned * 3 + P.crowned * 3; }
+    const mine = T.crowned(S, side);
+    if (id === 'regalia') { v = w.regalia + (mine + 1 >= T.geo(S).regalia ? 100 : 0) + Math.max(...foes.map(k => T.crowned(S, k))) * 3 + mine * 3; }
     else if (id === 'penny') return -1;
     else if (c.kind === 'coin') v = w[id] * (S.n > 14 ? 0.7 : 1) + (spareCoin < 1 ? 0.4 : 0);
     else {
-      let army = 0; for (const p of S.board) if (p && p.t !== 'king') army += (p.s === side ? -1 : 1) * values[p.t];
+      let army = 0; for (const p of S.board) if (p && p.t !== 'king') army += p.s === side ? -values[p.t] : foes.includes(p.s) ? values[p.t] / foes.length : 0;
       v = w.buy[id] + Math.max(-1.5, Math.min(3, army * w.army)) * (c.val / 4);
       if (!chains(id)) v -= Math.max(0, dead - 1) * w.glut;
       v -= deck.filter(k => k === id).length * 0.35;
@@ -142,6 +177,7 @@ var TBK_AI = (() => {
     if (q.k === 'copy') return T.copyable(S, q.max).sort((a, b) => favourValueOf(S, b, w) - favourValueOf(S, a, w))[0] || null;
     if (q.k === 'double') { const i = idx.filter(i => h[i] !== 'centaur' && C[h[i]].does).sort((a, b) => favourValue(S, h[b], w) - favourValue(S, h[a], w))[0]; return i === undefined ? [] : [i]; }
     if (q.k === 'trade') return tradeFor(S, w);
+    if (q.k === 'victim') { const rich = k => { const d = T.owned(S, k); return d.reduce((a, c) => a + (C[c].worth || 0), 0) / d.length + T.crowned(S, k) * 0.2; }; return T.robbable(S).sort((a, b) => rich(b) - rich(a))[0]; }
     return [];
   }
   function tradeFor(S, w) { const q = S.ask.sq; let best = null; for (const t of T.shopPieces(S)) { const p = S.board[q]; S.board[q] = { ...p, t }; const v = wait(S, LEVELS.medium, w, 2); S.board[q] = p; if (!best || v > best.v) best = { t, v }; } return best.t; }
@@ -151,7 +187,7 @@ var TBK_AI = (() => {
     if (S.ask) return { do: 'answer', with: decide(S, w) };
     if (S.phase === 'act') {
       if (S.moves > 0) { const k = T.allMoves(S).find(m => m.caps.some(q => S.board[q].t === 'king')); if (k) return { do: 'move', from: k.from, to: k.to }; }
-      if (P.crowned + 1 >= T.REGALIA_TO_WIN && T.canBuy(S, 'regalia')) return { do: 'buy', id: 'regalia' };
+      if (T.crowned(S, S.turn) + 1 >= T.geo(S).regalia && T.canBuy(S, 'regalia')) return { do: 'buy', id: 'regalia' };
       const danger = T.kingInDanger(S).length > 0;
       if (S.plays > 0) {
         const chain = P.hand.map((t, i) => ({ t, i })).filter(o => C[o.t].does && chains(o.t)).map(o => ({ ...o, v: favourValue(S, o.t, w) })).filter(o => o.v > 0.2).sort((a, b) => b.v - a.v);
