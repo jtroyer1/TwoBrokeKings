@@ -137,7 +137,7 @@
     }
     let t;
     if (S.phase === 'shop') t = S.buys && [...K.core, ...S.window, 'shilling', 'sovereign', 'regalia'].some(id => T.canBuy(S, id)) ? `You have <b>${n(S.coins, 'coin')}</b> and ${n(S.buys, 'buy')}. Tap a ticket in the shop. It goes to your discard pile.` : 'Nothing more to buy. End your turn to discard the lot and draw five.';
-    else if (danger) t = '<b>Check!</b> Save your king: move him, block, or take the attacker. You can also place a piece in the way.';
+    else if (danger) t = (S.inCheck && T.geo(S).checked ? '<b>Check, so only one move this turn.</b>' : '<b>Check!</b>') + ' Save your king: move him, block, or take the attacker. You can also place a piece in the way.';
     else if (S.inCheck) t = 'Your king is safe again. The shop still won’t serve you this turn.';
     else if (S.plays && h.some(c => C[c].kind === 'piece') && left && S.moves) t = S.n < 3 ? 'Tap a piece to move it: the <b>gold squares</b> pay a coin each. Tap a card to place it or call in its favour.' : 'Move a piece, play a card, or go shopping.';
     else if (S.plays && h.some(c => C[c].kind === 'piece')) t = 'You can still play a card: place it on the board or call in its favour.';
@@ -282,7 +282,7 @@
   }
   $('setup').addEventListener('change', scene);
   $('setup').addEventListener('submit', e => { e.preventDefault(); start(chosen()); });
-  $('turnpic').innerHTML = [['One play', 'Use a piece card from your hand: put it on the board, or call in its favour.'], ['One move', 'Move one of your pieces on the board. Plays and moves can come in any order. On the full board you get two.'], ['One buy', 'Then go shopping. After that, discard everything and draw five.']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('');
+  $('turnpic').innerHTML = [['One play', 'Use a piece card from your hand: put it on the board, or call in its favour.'], ['One move', 'Move one of your pieces on the board. Plays and moves can come in any order. With two or four kings on the full board you get two, but only one if you start in check.'], ['One buy', 'Then go shopping. After that, discard everything and draw five.']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('');
 
   matchMedia('(max-width: 639px)').addEventListener('change', () => $('scene').firstElementChild?.setAttribute('preserveAspectRatio', 'xMidYMax ' + (innerWidth < 640 ? 'slice' : 'meet')));
   function boot(d) {

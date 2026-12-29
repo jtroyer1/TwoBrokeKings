@@ -10,13 +10,13 @@ var TBK = (() => {
   // king, pawns: where they start, counted from that king's own left. home: the columns his two home rows cover.
   // back: other pieces he starts with, on his edge row. regalia: how many win. prices: what they cost, in order.
   // hands: how many cards each king opens with; the first to move get fewer. gift: a better coin in place of a Penny, for a poor seat.
-  // moves: how many a turn. oneKing: taking any enemy king wins at once.
+  // moves: how many a turn. checked: how many if he starts it in check, so that a fork on the king wins something. oneKing: taking any enemy king wins at once.
   // counter: regalia are sold over the counter, so you need a piece of your own on a gold square to redeem one.
   // dash: pawns may take two steps from their starting row. stock: how full the shop is.
   const TABLES = {
     small: { name: 'Two kings', note: 'Small board, the quick one', N: 6, seats: [0, 2], teams: [0, 1], king: 3, pawns: [2, 3, 4], home: [0, 5], regalia: 3, prices: [8, 10, 12, 14, 16], hands: [5, 5], stock: 1 },
-    full:  { name: 'Two kings, full board', note: 'All 64 squares, bigger armies', N: 8, seats: [0, 2], teams: [0, 1], king: 4, pawns: [0, 2, 3, 4, 5, 7], back: [['rook', 0], ['knight', 1], ['bishop', 2]], home: [0, 7], regalia: 3, prices: [8, 10, 12, 14, 16], hands: [4, 5], moves: 2, counter: true, dash: true, stock: 1 },
-    four:  { name: 'Four kings', note: 'Full board, every king for himself', N: 8, seats: [0, 1, 2, 3], teams: [0, 1, 2, 3], king: 4, pawns: [4, 5, 6], home: [2, 5], regalia: 3, prices: [8, 10, 12, 14, 16], hands: [4, 4, 6, 5], gift: { 2: 'shilling' }, moves: 2, counter: true, dash: true, stock: 1.5 },
+    full:  { name: 'Two kings, full board', note: 'All 64 squares, bigger armies', N: 8, seats: [0, 2], teams: [0, 1], king: 4, pawns: [0, 2, 3, 4, 5, 7], back: [['rook', 0], ['knight', 1], ['bishop', 2]], home: [0, 7], regalia: 3, prices: [8, 10, 12, 14, 16], hands: [4, 5], gift: { 1: 'shilling' }, moves: 2, checked: 1, counter: true, dash: true, stock: 1 },
+    four:  { name: 'Four kings', note: 'Full board, every king for himself', N: 8, seats: [0, 1, 2, 3], teams: [0, 1, 2, 3], king: 4, pawns: [4, 5, 6], home: [2, 5], regalia: 3, prices: [8, 10, 12, 14, 16], hands: [4, 4, 6, 5], gift: { 1: 'shilling', 2: 'shilling' }, moves: 2, checked: 1, counter: true, dash: true, stock: 1.5 },
     pairs: { name: 'Two against two', note: 'White and Blue v Red and Black', N: 8, seats: [0, 1, 2, 3], teams: [0, 1, 0, 1], king: 4, pawns: [4, 5, 6], home: [2, 5], regalia: 3, prices: [8, 10, 12, 14, 16], hands: [4, 5, 5, 5], dash: true, stock: 1.5, oneKing: true },
   };
   // Everything about a table's geometry, worked out once. (u, v) is a square as its king sees it: u from his left, v forward from his edge.
@@ -265,7 +265,7 @@ var TBK = (() => {
     S.threats[S.turn] = kingInDanger(S).map(s => S.board[s].id);          // the pieces that may now take this king, since he left himself open to them
     const next = others(S)[0]; if (next < S.turn) S.n++;
     Object.assign(S, { turn: next, phase: 'act', plays: 1, moves: geo(S).moves || 1, buys: 1, coins: 0, todo: [], ask: null, drew: 0 });
-    S.inCheck = kingInDanger(S).length > 0;
+    S.inCheck = kingInDanger(S).length > 0; if (S.inCheck) S.moves = geo(S).checked || S.moves;
     const Q = me(S); if (Q.bailiff) { Q.bailiff = false; if (Q.hand.length > 3) S.ask = { k: 'bailiff' }; }
     return true;
   }
