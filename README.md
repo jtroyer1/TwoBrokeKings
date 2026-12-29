@@ -9,6 +9,8 @@ time it comes round. Take a piece and its card joins your deck.
 
 **Win** by taking the other king, or by redeeming three of the five regalia.
 
+**[Play it in your browser](https://jtroyer1.github.io/TwoBrokeKings/)**
+
 ## Four tables
 
 | | |
@@ -22,7 +24,7 @@ time it comes round. Take a piece and its card joins your deck.
 
 ## Play
 
-- **On a screen:** open `index.html` in a browser. No install and nothing to build. Each king can be a person or
+- **On a screen:** [play it online](https://jtroyer1.github.io/TwoBrokeKings/), or download this repository and open `index.html` in a browser. No install and nothing to build. Each king can be a person or
   the computer (three strengths), with everyone round the same screen. Your game is saved in the browser, and
   it works offline.
 - **On a table:** print `two-broke-kings-print-and-play.pdf` (A4). Pages 1 to 21 are the small game: rules,
